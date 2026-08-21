@@ -7,6 +7,8 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalTime;
 import java.util.UUID;
@@ -27,7 +29,10 @@ public class Preferences {
     @Column(nullable = false)
     private String translation = "ESV";
 
-    // Stored as JSONB string (simple approach for skeleton)
+    // Stored as JSONB string (simple approach for skeleton). @JdbcTypeCode(SqlTypes.JSON) is
+    // required so Hibernate binds this as jsonb instead of varchar, which Postgres won't
+    // implicitly cast on insert/update.
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb", nullable = false)
     private String topics = "[]";
 
@@ -40,6 +45,7 @@ public class Preferences {
     @Column(name = "reminders_per_day", nullable = false)
     private int remindersPerDay = 3;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "delivery_channels", columnDefinition = "jsonb", nullable = false)
     private String deliveryChannels = "[\"EMAIL\"]";
 }
