@@ -9,7 +9,11 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: update
+      # Flyway owns the schema (db/migration/*.sql) — Hibernate must not also try to
+      # manage it. "update" previously tried to re-cast the jsonb columns back to
+      # text/varchar on every boot, which Postgres rejects without an explicit
+      # USING clause; "validate" has the same jsonb-vs-varchar type mismatch risk.
+      ddl-auto: none
     properties:
       hibernate:
         format_sql: true
