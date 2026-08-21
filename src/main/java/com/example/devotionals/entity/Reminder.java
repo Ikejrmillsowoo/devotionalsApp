@@ -4,6 +4,8 @@ import com.example.devotionals.entity.enums.Channel;
 import com.example.devotionals.entity.enums.ReminderStatus;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -24,8 +26,13 @@ public class Reminder {
     @Column(name = "scheduled_at", nullable = false)
     private OffsetDateTime scheduledAt;
 
+    // channel/status are native Postgres enum columns (reminder_channel, reminder_status).
+    // @JdbcTypeCode(NAMED_ENUM) + the columnDefinition (used only as the PG type name here,
+    // since ddl-auto is none) makes Hibernate bind these as the correct PG enum type instead
+    // of varchar, which Postgres won't implicitly compare/assign against a custom enum type.
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "reminder_channel")
     private Channel channel;
 
     @Column(nullable = false)
@@ -38,7 +45,8 @@ public class Reminder {
     private String supportingReference;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "reminder_status")
     private ReminderStatus status = ReminderStatus.PENDING;
 
     @Column(name = "sent_at")
