@@ -5,16 +5,19 @@ AI-generated daily "lesson" (theme, scripture reference, summary, reflection
 questions, prayer, action step) and a set of scheduled reminders throughout
 the day that deliver that lesson's content via email (push/SMS planned).
 
-There is currently **no frontend** — this is API-only. There is currently
-**no real authentication** — see Auth below.
+A React frontend lives in `frontend/` and real Firebase-based authentication
+is wired up end to end — see Auth below.
 
 ## Stack
 
-- Java 17, Spring Boot 3.3.2 (web, validation, data-jpa, mail)
+- Backend: Java 17, Spring Boot 3.3.2 (web, validation, data-jpa, mail)
 - PostgreSQL + Flyway migrations (`src/main/resources/db/migration`)
 - Lombok
 - Scheduled jobs via `@EnableScheduling` (no queue/worker system)
 - Build: Maven (`./mvnw`)
+- Frontend: `frontend/` — React + Vite + TypeScript + Tailwind v4, Firebase
+  Auth (email/password + Google), react-router. See `frontend/README.md`
+  for setup.
 
 ## Domain model (see `V1__init.sql`)
 
@@ -25,6 +28,8 @@ There is currently **no frontend** — this is API-only. There is currently
 - `daily_lessons` — one per user per date: theme, primary scripture
   reference, summary, bullets (JSON), reflection questions (JSON), prayer,
   action step, supporting references (JSON)
+- `users.firebase_uid` / `users.display_name` (added in `V2`) — link a
+  local `users` row to its Firebase Auth identity
 - `reminders` — one per (lesson × time-slot × channel): scheduled_at,
   channel enum (PUSH/EMAIL/SMS), title, message, status enum
   (PENDING/SENT/FAILED)
@@ -68,13 +73,34 @@ There is currently **no frontend** — this is API-only. There is currently
 - `GET /api/preferences`, `PUT /api/preferences`
 - `POST /api/device-tokens`, `DELETE /api/device-tokens/{id}`
 
-## Auth (dev-only stub)
+## Auth (Firebase)
 
-`RequestUserArgumentResolver` resolves a `RequestUser` controller param from
-an `X-User-Id` header (must be a UUID). If the user doesn't exist yet, it is
-**silently auto-created**. There is no password/session/token auth at all —
-anyone who sends a UUID can act as that user. This is fine for local dev,
-**not for anything real**.
+Real authentication, end to end:
+
+- **Frontend** (`frontend/`) signs users in via the Firebase Auth JS SDK
+  (email/password or Google popup — see `src/lib/AuthContext.tsx`) and
+  attaches the resulting Firebase ID token as `Authorization: Bearer <token>`
+  on every API call (`src/lib/api.ts`).
+- **Backend** verifies that token on every `/api/**` request via
+  `FirebaseTokenFilter` (a servlet filter using the Firebase Admin SDK,
+  `FirebaseAuth.verifyIdToken`). Requests without a valid token get a 401
+  before reaching any controller.
+- `RequestUserArgumentResolver` now resolves a `RequestUser` controller
+  param from the verified token's Firebase UID (not a header anyone can
+  spoof). On first sighting of a UID it auto-creates the local `users` row,
+  populating `firebase_uid`, `email`, and `display_name` from the token.
+- `FirebaseConfig` initializes the Admin SDK from a service-account JSON
+  file (`app.firebase.credentials-path` / `FIREBASE_CREDENTIALS_PATH` env
+  var), falling back to Application Default Credentials
+  (`GOOGLE_APPLICATION_CREDENTIALS`) if unset. **Without valid credentials,
+  every request is rejected** — check the startup logs.
+- CORS is opened for the frontend origin via `app.cors.allowed-origins` /
+  `CORS_ALLOWED_ORIGINS` (defaults to `http://localhost:5173`).
+
+To run this locally you need a real Firebase project (see
+`frontend/README.md`) with Email/Password and Google providers enabled, a
+downloaded service-account JSON for the backend, and the frontend's
+`.env.local` populated with that project's web app config.
 
 ## Known gaps / stubs (worth knowing before extending)
 
@@ -82,19 +108,32 @@ anyone who sends a UUID can act as that user. This is fine for local dev,
 - `EmailNotificationService` — logs instead of sending
 - Push/SMS — not implemented, fails loudly
 - Reminder scheduling — not idempotent against repeated job runs
-- Auth — header-based dev stub, auto-creates users
 - No tests beyond a context-load smoke test
-  (`DevotionalsApplicationTests`)
-- No frontend/mobile client in this repo
+  (`DevotionalsApplicationTests`) — no frontend tests either
 - `AppConfig` is an empty placeholder class
+- Frontend has no device-token/push registration UI yet (backend endpoint
+  exists but push delivery itself is unimplemented)
 
 ## Local dev
 
+Backend:
+
 ```
-./mvnw spring-boot:run
+FIREBASE_CREDENTIALS_PATH=/path/to/service-account.json ./mvnw spring-boot:run
 ```
 
 Needs Postgres reachable at `jdbc:postgresql://localhost:5432/devotionals`
 (user/pass `postgres`/`postgres`, see `application.yml`). Flyway runs
 migrations on startup. Mail is configured against `localhost:1025`
 (e.g. MailHog) but isn't actually used yet.
+
+Frontend:
+
+```
+cd frontend
+cp .env.example .env.local   # fill in Firebase web config
+npm install
+npm run dev
+```
+
+See `frontend/README.md` for full setup (Firebase console steps, env vars).

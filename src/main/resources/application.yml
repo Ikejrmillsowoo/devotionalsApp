@@ -29,3 +29,11 @@ app:
 
   reminders:
     jitterMinutes: 10
+
+  firebase:
+    # Path to a Firebase service-account JSON file. If blank, falls back to
+    # GOOGLE_APPLICATION_CREDENTIALS / other Application Default Credentials.
+    credentials-path: ${FIREBASE_CREDENTIALS_PATH:}
+
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

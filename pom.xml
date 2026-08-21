@@ -77,6 +77,13 @@
             <version>3.3.2</version>
         </dependency>
 
+        <!-- Firebase Admin SDK: verifies ID tokens issued by the frontend's Firebase Auth client -->
+        <dependency>
+            <groupId>com.google.firebase</groupId>
+            <artifactId>firebase-admin</artifactId>
+            <version>9.3.0</version>
+        </dependency>
+
         <!-- Lombok (optional). If you prefer, remove and write getters/setters. -->
         <dependency>
             <groupId>org.projectlombok</groupId>
