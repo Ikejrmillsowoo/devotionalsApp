@@ -30,6 +30,12 @@ public class FirebaseTokenFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        // CORS preflight requests carry no Authorization header and must reach Spring's
+        // CORS handling (in DispatcherServlet) unauthenticated, or the browser sees the
+        // resulting 401 as a failed preflight and reports it as a CORS error.
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            return true;
+        }
         String path = request.getRequestURI();
         return !path.startsWith("/api/");
     }
